@@ -29,15 +29,22 @@ npm run dev               # http://localhost:3000
 | `PORT` | 서버 포트 (기본 3000) |
 | `CORS_ORIGIN` | 허용할 프론트 주소. 로컬은 `http://localhost:5173` |
 
-## Prisma (ERD 확정 후)
+## DB (Prisma)
+
+Node.js 22.18 이상이 필요하다 (Prisma 7이 만드는 `.ts` 클라이언트를 Node가 바로 읽는다).
 
 ```bash
-npx prisma init                     # prisma/schema.prisma 생성 (처음 한 번)
-npx prisma migrate dev --name init  # 스키마를 DB에 반영
-npx prisma studio                   # DB 데이터 보기
+npm install          # postinstall에서 prisma generate가 자동 실행됨
+npm run db:migrate   # prisma/migrations를 내 DB에 적용 (처음 한 번 + 스키마 바뀔 때마다)
+npm run db:seed      # 더미 데이터 넣기 (기존 데이터는 모두 지워짐)
+npx prisma studio    # DB 데이터 보기
 ```
 
-- `schema.prisma`를 고치는 PR은 한 번에 하나씩 머지한다.
+- 로컬 PostgreSQL이 없으면 `npx prisma dev`로 임시 DB를 띄우고, 출력된 `DATABASE_URL`을 `.env`에 넣는다.
+- 코드에서는 `import { prisma } from '../utils/prisma.js'` 하나만 쓴다.
+- 더미 데이터: 스터디 40개(최신 1개는 빈 화면 예시), 습관 약 140개(일부 숨김), 최근 두 달치 습관 체크·집중 기록, 이모지. 모든 데모 스터디 비밀번호는 `ForestDemo2026!`
+- 스키마 변경: `schema.prisma` 수정 → `npx prisma migrate dev --name 변경내용` → 생성된 migrations 폴더까지 커밋. 이 PR은 한 번에 하나씩 머지한다.
+- 배포(Render) Build Command: `npm install && npx prisma migrate deploy`
 
 ## API
 
