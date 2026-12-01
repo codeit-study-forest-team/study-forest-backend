@@ -1,0 +1,69 @@
+// 공부의 숲 DB 스키마 (ERD 확정안, 로그인 없음)
+// 스키마를 고친 뒤: npx prisma migrate dev --name 변경내용
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Study {
+  id            Int            @id @default(autoincrement())
+  nickname      String
+  name          String
+  description   String
+  backgroundKey String
+  passwordHash  String
+  points        Int            @default(0)
+  createdAt     DateTime       @default(now()) @db.Timestamptz
+  updatedAt     DateTime       @updatedAt @db.Timestamptz
+  habits        Habit[]
+  emojis        StudyEmoji[]
+  focusSessions FocusSession[]
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)]) // 최신순/오래된순 목록
+  @@index([points(sort: Desc)]) // 포인트순 목록
+}
+
+model Habit {
+  id           Int          @id @default(autoincrement())
+  studyId      Int
+  name         String
+  activeFrom   DateTime     @db.Date // KST 기준 추가한 날
+  inactiveFrom DateTime?    @db.Date // KST 기준 숨긴 날. null이면 사용 중
+  study        Study        @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  checks       HabitCheck[]
+
+  @@index([studyId])
+}
+
+model HabitCheck {
+  habitId   Int
+  checkedOn DateTime @db.Date // KST 기준 체크한 날
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@id([habitId, checkedOn]) // 같은 날 두 번 체크 불가
+}
+
+model StudyEmoji {
+  studyId Int
+  emoji   String
+  count   Int    @default(0)
+  study   Study  @relation(fields: [studyId], references: [id], onDelete: Cascade)
+
+  @@id([studyId, emoji]) // 이모지 종류별 한 줄, count만 증가
+}
+
+model FocusSession {
+  id             Int      @id @default(autoincrement())
+  studyId        Int
+  plannedSeconds Int
+  earnedPoints   Int
+  completedAt    DateTime @default(now()) @db.Timestamptz
+  study          Study    @relation(fields: [studyId], references: [id], onDelete: Cascade)
+
+  @@index([studyId, completedAt]) // 통계 기간 조회
+}

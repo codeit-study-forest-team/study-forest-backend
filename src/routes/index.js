@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { getHealth } from '../controllers/health.controller.js';
-import authRouter from './auth.routes.js';
 import emojiRouter from './emoji.routes.js';
 import focusRouter from './focus.routes.js';
 import habitRouter from './habit.routes.js';
@@ -11,7 +10,6 @@ import studyRouter from './study.routes.js';
 const router = Router();
 
 router.get('/health', getHealth);
-router.use('/auth', authRouter);
 // 더 구체적인 경로를 /studies 보다 먼저 연결한다
 router.use('/studies/:studyId/habits', habitRouter);
 router.use('/studies/:studyId/focus', focusRouter);
