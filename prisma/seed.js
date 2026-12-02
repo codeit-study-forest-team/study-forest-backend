@@ -11,7 +11,12 @@ if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) 
 }
 
 const DEMO_PASSWORD = 'ForestDemo2026!';
-const STUDY_COUNT = 40; // 6개씩 보면 7페이지, 10개씩 보면 4페이지
+const STUDY_COUNT = 20; // 6개씩 보면 4페이지
+const HABIT_COUNT = 20; // 앞쪽(오래된) 스터디 10개에 2개씩
+const CHECKS_PER_HABIT = 5; // 20 x 5 = 습관 체크 100개
+const FOCUS_COUNT = 100;
+const EMOJI_COUNT = 100;
+const FILLED = STUDY_COUNT - 1; // 가장 최신 스터디 1개는 빈 화면 예시 (습관·집중·이모지 없음)
 const HOUR_MS = 60 * 60 * 1000;
 
 // 실행할 때마다 같은 데이터가 나오도록 고정 시드 난수 (mulberry32)
@@ -45,71 +50,77 @@ const HABITS = [
   '스트레칭 10분', '영단어 30개 외우기', '알고리즘 1문제', '강의 1개 듣기', '일기 쓰기',
   '30분 산책하기', '휴대폰 1시간 덜 보기', '블로그 TIL 작성', '12시 전에 자기', '플래너 쓰기', '오답 노트 정리',
 ];
+const HIDDEN_HABITS = [3, 11]; // 숨긴 습관 예시
 const EMOJIS = ['👍', '🔥', '💚', '👏', '😍', '🎉', '💪', '🙌', '✨', '🌱'];
 const FOCUS_SECONDS = [300, 600, 900, 1200, 1500, 1800, 2400, 3000, 3600];
 
-function buildStudy(index, passwordHash, now) {
+function buildStudies(passwordHash, now) {
   const today = toKstDate(now);
-  const isEmptyExample = index === STUDY_COUNT - 1; // 가장 최신 스터디: 습관·집중·이모지 없는 빈 화면 예시
-  const createdAt = new Date(now.getTime() - (STUDY_COUNT - index) * 36 * HOUR_MS - randInt(0, 12) * HOUR_MS);
-  const createdOn = toKstDate(createdAt);
-  const topic = TOPICS[index % TOPICS.length];
-  const diligence = 0.35 + rand() * 0.55; // 스터디마다 성실도가 달라 통계가 다양하게 나온다
 
-  const habits = isEmptyExample
-    ? []
-    : pickSome(HABITS, randInt(2, 6)).map((name) => {
-        const activeFrom = addDays(createdOn, randInt(0, 5));
-        const hide = rand() < 0.2;
-        const inactiveFrom = hide ? addDays(activeFrom, randInt(3, 20)) : null;
-        const lastDay = inactiveFrom && inactiveFrom <= today ? addDays(inactiveFrom, -1) : today;
-        const checks = [];
-        for (let day = activeFrom; day <= lastDay; day = addDays(day, 1)) {
-          if (rand() < diligence) checks.push({ checkedOn: day });
-        }
-        return { name, activeFrom, inactiveFrom, checks: { createMany: { data: checks } } };
-      });
+  const studies = Array.from({ length: STUDY_COUNT }, (_, i) => {
+    const createdAt = new Date(now.getTime() - (STUDY_COUNT - i) * 48 * HOUR_MS - randInt(0, 12) * HOUR_MS);
+    const topic = TOPICS[i % TOPICS.length];
+    return {
+      nickname: `${pick(NICKNAMES)}${randInt(1, 99)}`,
+      name: i < TOPICS.length ? topic.name : `${topic.name} 2기`,
+      description: topic.desc,
+      backgroundKey: BACKGROUNDS[i % BACKGROUNDS.length],
+      passwordHash,
+      points: 0,
+      createdAt,
+      habits: [],
+      focusSessions: [],
+      emojis: [],
+    };
+  });
 
-  const focusSessions = [];
-  if (!isEmptyExample) {
-    for (let day = createdOn; day <= today; day = addDays(day, 1)) {
-      if (rand() > diligence) continue;
-      for (let n = randInt(1, 3); n > 0; n--) {
-        const completedAt = new Date(day.getTime() + (randInt(8, 23) - 9) * HOUR_MS + randInt(0, 59) * 60000); // KST 08~23시
-        if (completedAt <= createdAt || completedAt > now) continue;
-        const plannedSeconds = pick(FOCUS_SECONDS);
-        focusSessions.push({ plannedSeconds, earnedPoints: calcFocusPoints(plannedSeconds), completedAt });
-      }
+  // 습관 20개: 스터디 0~9에 2개씩, 각 습관마다 최근 2주 중 5일 체크
+  for (let h = 0; h < HABIT_COUNT; h++) {
+    const study = studies[h % 10];
+    const activeFrom = addDays(toKstDate(study.createdAt), randInt(0, 3));
+    const inactiveFrom = HIDDEN_HABITS.includes(h) ? addDays(today, -randInt(2, 4)) : null;
+    const lastDay = inactiveFrom ? addDays(inactiveFrom, -1) : today;
+    const days = [];
+    for (let day = addDays(today, -13); day <= lastDay; day = addDays(day, 1)) {
+      if (day >= activeFrom) days.push(day);
     }
+    const checks = pickSome(days, CHECKS_PER_HABIT).map((checkedOn) => ({ checkedOn }));
+    const usedNames = study.habits.map((habit) => habit.name);
+    const name = pick(HABITS.filter((n) => !usedNames.includes(n)));
+    study.habits.push({ name, activeFrom, inactiveFrom, checks: { createMany: { data: checks } } });
   }
 
-  const emojis = isEmptyExample
-    ? []
-    : pickSome(EMOJIS, randInt(0, 7)).map((emoji) => ({ emoji, count: randInt(1, 45) }));
+  // 집중 기록 100개: 빈 화면 예시를 뺀 19개 스터디에 돌아가며, 스터디 생성 이후 시각으로
+  for (let f = 0; f < FOCUS_COUNT; f++) {
+    const study = studies[f % FILLED];
+    const completedAt = new Date(study.createdAt.getTime() + rand() * (now.getTime() - study.createdAt.getTime()));
+    const plannedSeconds = pick(FOCUS_SECONDS);
+    const earnedPoints = calcFocusPoints(plannedSeconds);
+    study.focusSessions.push({ plannedSeconds, earnedPoints, completedAt });
+    study.points += earnedPoints;
+  }
 
-  return {
-    nickname: `${pick(NICKNAMES)}${randInt(1, 99)}`,
-    name: index < TOPICS.length ? topic.name : `${topic.name} ${Math.floor(index / TOPICS.length) + 1}기`,
-    description: topic.desc,
-    backgroundKey: BACKGROUNDS[index % BACKGROUNDS.length],
-    passwordHash,
-    points: focusSessions.reduce((sum, s) => sum + s.earnedPoints, 0),
-    createdAt,
-    updatedAt: createdAt,
+  // 이모지 100개: 19개 스터디에 돌아가며 종류를 하나씩 추가 (스터디당 5~6종)
+  for (let e = 0; e < EMOJI_COUNT; e++) {
+    studies[e % FILLED].emojis.push({ emoji: EMOJIS[Math.floor(e / FILLED)], count: randInt(1, 45) });
+  }
+
+  return studies.map(({ habits, focusSessions, emojis, ...study }) => ({
+    ...study,
     habits: { create: habits },
     focusSessions: { createMany: { data: focusSessions } },
     emojis: { createMany: { data: emojis } },
-  };
+  }));
 }
 
-async function main() {
+try {
   const now = new Date();
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
   await prisma.study.deleteMany(); // Cascade로 습관·체크·집중·이모지도 함께 삭제
 
-  for (let i = 0; i < STUDY_COUNT; i++) {
-    await prisma.study.create({ data: buildStudy(i, passwordHash, now) });
+  for (const data of buildStudies(passwordHash, now)) {
+    await prisma.study.create({ data });
   }
 
   const [studies, habits, checks, sessions, emojis] = await Promise.all([
@@ -120,11 +131,9 @@ async function main() {
     prisma.studyEmoji.count(),
   ]);
   console.log(`seed 완료: 스터디 ${studies}, 습관 ${habits}, 습관 체크 ${checks}, 집중 기록 ${sessions}, 이모지 ${emojis}`);
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
 }
-
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(() => prisma.$disconnect());
