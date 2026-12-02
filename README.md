@@ -42,7 +42,8 @@ npx prisma studio    # DB 데이터 보기
 
 - 로컬 PostgreSQL이 없으면 `npx prisma dev`로 임시 DB를 띄우고, 출력된 `DATABASE_URL`을 `.env`에 넣는다.
 - 코드에서는 `import { prisma } from '../utils/prisma.js'` 하나만 쓴다.
-- 더미 데이터: 스터디 40개(최신 1개는 빈 화면 예시), 습관 약 140개(일부 숨김), 최근 두 달치 습관 체크·집중 기록, 이모지. 모든 데모 스터디 비밀번호는 `ForestDemo2026!`
+- DB 테이블·컬럼은 snake_case(`studies.created_at`), 코드는 camelCase(`study.createdAt`)다. 매핑은 schema.prisma의 `@map`이 해준다. 습관 체크는 `habit_checks`에 날짜로 저장하고, 요일은 날짜에서 계산한다.
+- 더미 데이터: 스터디 20개(최신 1개는 빈 화면 예시), 습관 20개(2개 숨김), 습관 체크 100개(최근 2주), 집중 기록 100개, 이모지 100개. 모든 데모 스터디 비밀번호는 `ForestDemo2026!`
 - 스키마 변경: `schema.prisma` 수정 → `npx prisma migrate dev --name 변경내용` → 생성된 migrations 폴더까지 커밋. 이 PR은 한 번에 하나씩 머지한다.
 - 배포(Render) Build Command: `npm install && npx prisma migrate deploy`
 
