@@ -28,6 +28,7 @@ npm run dev               # http://localhost:3000
 | `DATABASE_URL` | PostgreSQL 접속 주소 |
 | `PORT` | 서버 포트 (기본 3000) |
 | `CORS_ORIGIN` | 허용할 프론트 주소. 로컬은 `http://localhost:5173` |
+| `WEATHER_API_KEY` | 공공데이터포털 기상청 단기예보 일반 인증키(Decoding). 랜딩 날씨 위젯용 |
 
 ## DB (Prisma)
 
