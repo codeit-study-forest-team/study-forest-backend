@@ -1,0 +1,33 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/study-client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Study {
+  id           Int          @id @default(autoincrement())
+  nickname     String
+  name         String
+  description  String
+  background   String       @map("background_key")
+  passwordHash String       @map("password_hash")
+  points       Int          @default(0)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  emojis       StudyEmoji[]
+
+  @@map("studies")
+}
+
+model StudyEmoji {
+  studyId Int    @map("study_id")
+  emoji   String
+  count   Int
+  study   Study  @relation(fields: [studyId], references: [id], onDelete: Cascade)
+
+  @@id([studyId, emoji])
+  @@map("study_emojis")
+}
