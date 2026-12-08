@@ -20,3 +20,17 @@ const getStudies = async (req, res) => {
 };
 
 export { getStudies };
+
+
+export async function createStudy(req, res) {
+  res.status(201).json(await studyService.createStudy(req.body ?? {}))
+}
+
+export async function updateStudy(req, res) {
+  res.json(await studyService.updateStudy(req.params.id, req.body ?? {}))
+}
+
+export async function verifyStudyPassword(req, res) {
+  await studyService.verifyStudyPassword(req.params.id, req.body ?? {})
+  res.json({ verified: true })
+}
