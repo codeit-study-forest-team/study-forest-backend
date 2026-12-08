@@ -4,21 +4,28 @@
   "main": "src/app.js",
   "scripts": {
     "dev": "nodemon src/app.js",
-    "start": "node src/app.js"
+    "start": "node src/app.js",
+    "postinstall": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed"
   },
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "superstruct": "^2.0.2"
   },
   "devDependencies": {
     "nodemon": "^3.1.14",
     "prisma": "^7.10.1"
+  },
+  "engines": {
+    "node": ">=22.18"
   },
   "allowScripts": {
     "@prisma/engines@7.10.1": true,
