@@ -52,6 +52,42 @@ npx prisma studio    # DB 데이터 보기
 
 전체 명세는 노션 Endpoint 명세서를 본다. 에러는 모두 `{ "message": "..." }` 형식으로 응답한다.
 
+### 스터디 통계 API 초안
+
+팀 Endpoint 명세가 확정되면 요청 쿼리와 응답 필드를 확정안에 맞춘다.
+
+```http
+GET /studies/1/stats?date=2026-12-08
+```
+
+- `studyId`는 조회할 스터디 ID다.
+- `date`는 조회할 날짜로 `YYYY-MM-DD` 형식을 사용한다. 생략하면 한국 시간 기준 오늘을 사용한다.
+- 주간 범위는 선택한 날짜가 속한 월요일부터 일요일까지다. 월간 집계는 선택한 날짜가 속한 달을 기준으로 한다.
+- 잘못된 ID, 유효하지 않은 날짜, 미래 날짜는 `400`이다. 존재하지 않는 스터디는 `404`다.
+
+| 응답 필드 | 내용 |
+| --- | --- |
+| `study` | 스터디 ID와 이름 (`id`, `name`) |
+| `week` | 주간 시작일과 종료일 (`startDate`, `endDate`) |
+| `summary` | 주 종료 누적 포인트, 주간 획득 포인트, 집중 시간(초)과 횟수, 습관 달성률, 연속 달성 일수 |
+| `days` | 월요일부터 일요일까지 날짜별 집중, 획득·누적 포인트, 습관 집계 |
+| `points` | 주 시작과 종료의 누적 포인트 (`startingPoints`, `endingPoints`) |
+| `monthlyHabits` | 월(`month`), 습관 집계, 지난달 달성률(`previousRate`) |
+| `habits` | 습관별 ID, 이름, 활성 기간, 주간 달성 집계 |
+
+예를 들어 `days`의 항목 하나는 아래 형태다. `rate`는 `completed / scheduled`를 백분율로 환산해 반올림한 값이며 예정 횟수가 0이면 `0`이다.
+
+```json
+{
+  "date": "2026-12-07",
+  "focusSeconds": 1200,
+  "focusCount": 1,
+  "earnedPoints": 10,
+  "cumulativePoints": 115,
+  "habits": { "completed": 1, "scheduled": 2, "rate": 50 }
+}
+```
+
 ## 협업 규칙
 
 - 브랜치: `main`(배포) ← `dev`(통합) ← `feat/기능명-api`, `fix/버그명`

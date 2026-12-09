@@ -1,7 +1,8 @@
 import { Router } from 'express';
+import { readStudyStats } from '../controllers/stats.controller.js';
 
-// /studies/:studyId/stats — 주간 통계 (담당자가 채움)
-// mergeParams: 부모 경로의 :studyId를 req.params에서 쓸 수 있게 한다
 const router = Router({ mergeParams: true });
+
+router.get('/', readStudyStats);
 
 export default router;
