@@ -21,6 +21,10 @@ const getStudies = async (req, res) => {
 
 export { getStudies };
 
+export async function getStudy(req, res) {
+  res.json(await studyService.getStudy(req.params.id));
+}
+
 
 export async function createStudy(req, res) {
   res.status(201).json(await studyService.createStudy(req.body ?? {}))
