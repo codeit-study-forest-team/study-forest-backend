@@ -12,9 +12,7 @@ if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) 
 
 const DEMO_PASSWORD = 'ForestDemo2026!';
 const STUDY_COUNT = 20; // 6개씩 보면 4페이지
-const HABIT_COUNT = 20; // 앞쪽(오래된) 스터디 10개에 2개씩
-const CHECKS_PER_HABIT = 5; // 20 x 5 = 습관 체크 100개
-const FOCUS_COUNT = 100;
+const RECENT_DAYS = 21; // 통계 화면용: 습관 체크·집중 기록은 seed 실행일 기준 최근 3주에 넣는다
 const EMOJI_COUNT = 100;
 const FILLED = STUDY_COUNT - 1; // 가장 최신 스터디 1개는 빈 화면 예시 (습관·집중·이모지 없음)
 const HOUR_MS = 60 * 60 * 1000;
@@ -50,7 +48,6 @@ const HABITS = [
   '스트레칭 10분', '영단어 30개 외우기', '알고리즘 1문제', '강의 1개 듣기', '일기 쓰기',
   '30분 산책하기', '휴대폰 1시간 덜 보기', '블로그 TIL 작성', '12시 전에 자기', '플래너 쓰기', '오답 노트 정리',
 ];
-const HIDDEN_HABITS = [3, 11]; // 숨긴 습관 예시
 const EMOJIS = ['👍', '🔥', '💚', '👏', '😍', '🎉', '💪', '🙌', '✨', '🌱'];
 const FOCUS_SECONDS = [300, 600, 900, 1200, 1500, 1800, 2400, 3000, 3600];
 
@@ -74,31 +71,40 @@ function buildStudies(passwordHash, now) {
     };
   });
 
-  // 습관 20개: 스터디 0~9에 2개씩, 각 습관마다 최근 2주 중 5일 체크
-  for (let h = 0; h < HABIT_COUNT; h++) {
-    const study = studies[h % 10];
-    const activeFrom = addDays(toKstDate(study.createdAt), randInt(0, 3));
-    const inactiveFrom = HIDDEN_HABITS.includes(h) ? addDays(today, -randInt(2, 4)) : null;
-    const lastDay = inactiveFrom ? addDays(inactiveFrom, -1) : today;
-    const days = [];
-    for (let day = addDays(today, -13); day <= lastDay; day = addDays(day, 1)) {
-      if (day >= activeFrom) days.push(day);
-    }
-    const checks = pickSome(days, CHECKS_PER_HABIT).map((checkedOn) => ({ checkedOn }));
-    const usedNames = study.habits.map((habit) => habit.name);
-    const name = pick(HABITS.filter((n) => !usedNames.includes(n)));
-    study.habits.push({ name, activeFrom, inactiveFrom, checks: { createMany: { data: checks } } });
-  }
+  // 스터디마다 활동량(0.25~0.95)을 다르게 줘서 통계 그래프가 스터디별로 달라지게 한다
+  const recentStart = addDays(today, -(RECENT_DAYS - 1));
+  studies.slice(0, FILLED).forEach((study, i) => {
+    const activity = 0.25 + rand() * 0.7;
+    const firstDay = toKstDate(study.createdAt);
+    const from = firstDay > recentStart ? firstDay : recentStart;
 
-  // 집중 기록 100개: 빈 화면 예시를 뺀 19개 스터디에 돌아가며, 스터디 생성 이후 시각으로
-  for (let f = 0; f < FOCUS_COUNT; f++) {
-    const study = studies[f % FILLED];
-    const completedAt = new Date(study.createdAt.getTime() + rand() * (now.getTime() - study.createdAt.getTime()));
-    const plannedSeconds = pick(FOCUS_SECONDS);
-    const earnedPoints = calcFocusPoints(plannedSeconds);
-    study.focusSessions.push({ plannedSeconds, earnedPoints, completedAt });
-    study.points += earnedPoints;
-  }
+    // 습관 2~3개, 활동량만큼의 확률로 매일 체크. 일부는 숨긴 습관 예시
+    for (let h = 0; h < randInt(2, 3); h++) {
+      const activeFrom = addDays(firstDay, randInt(0, 2));
+      const inactiveFrom = h === 0 && i % 6 === 3 ? addDays(today, -randInt(2, 4)) : null;
+      const checks = [];
+      for (let day = from; day <= today; day = addDays(day, 1)) {
+        if (day < activeFrom || (inactiveFrom && day >= inactiveFrom)) continue;
+        if (rand() < activity) checks.push({ checkedOn: day });
+      }
+      const usedNames = study.habits.map((habit) => habit.name);
+      const name = pick(HABITS.filter((n) => !usedNames.includes(n)));
+      study.habits.push({ name, activeFrom, inactiveFrom, checks: { createMany: { data: checks } } });
+    }
+
+    // 집중 기록: 하루 0~3회, 활동량이 높을수록 자주. 스터디 생성 이후 ~ 지금 사이 시각만
+    for (let day = from; day <= today; day = addDays(day, 1)) {
+      if (rand() > activity) continue;
+      for (let n = randInt(1, Math.ceil(activity * 3)); n > 0; n--) {
+        const completedAt = new Date(day.getTime() + randInt(0, 23 * 60) * 60 * 1000 - 9 * HOUR_MS);
+        if (completedAt < study.createdAt || completedAt > now) continue;
+        const plannedSeconds = pick(FOCUS_SECONDS);
+        const earnedPoints = calcFocusPoints(plannedSeconds);
+        study.focusSessions.push({ plannedSeconds, earnedPoints, completedAt });
+        study.points += earnedPoints;
+      }
+    }
+  });
 
   // 이모지 100개: 19개 스터디에 돌아가며 종류를 하나씩 추가 (스터디당 5~6종)
   for (let e = 0; e < EMOJI_COUNT; e++) {
