@@ -52,6 +52,27 @@ npx prisma studio    # DB 데이터 보기
 
 전체 명세는 노션 Endpoint 명세서를 본다. 에러는 모두 `{ "message": "..." }` 형식으로 응답한다.
 
+### 오늘의 습관
+
+기본 경로는 `/studies/:studyId/habits`다. 오늘은 서버의 한국 날짜(KST) 기준이며 날짜 값은 `YYYY-MM-DD`로 응답한다.
+
+| 메서드 | 기본 경로 뒤에 붙는 경로 | 요청 본문 | 정상 응답 |
+| --- | --- | --- | --- |
+| GET | `/` | 없음 | 200, `{ date, habits }` |
+| POST | `/` | `{ "name": "영단어 30개" }` | 201, 추가한 습관 |
+| PATCH | `/:habitId` | `{ "name": "영단어 50개" }` | 200, 수정한 습관 |
+| DELETE | `/:habitId` | 없음 | 204, 오늘부터 숨김 |
+| PUT | `/:habitId/check` | 없음 | 200, `{ habitId, date, checked: true }` |
+| DELETE | `/:habitId/check` | 없음 | 200, `{ habitId, date, checked: false }` |
+
+- 습관 응답 필드: `id`, `studyId`, `name`, `activeFrom`, `inactiveFrom`, `checked`.
+- 목록은 오늘 활성화된 습관만 ID 오름차순으로 내려준다. `checked`는 오늘의 체크 여부다.
+- 이름은 앞뒤 공백을 제거한 뒤 1~30자여야 한다. 잘못된 ID나 이름은 400으로 응답한다.
+- 없는 스터디·습관, 다른 스터디의 습관은 404다. 숨긴 습관의 수정·체크·해제도 404다.
+- 숨김은 `inactiveFrom`만 변경해 기존 체크 기록을 보존한다. 체크·해제와 숨김은 반복 요청할 수 있다.
+
+로컬 DB가 실행된 상태에서 `npm run test:habit`으로 통합 테스트를 실행한다. 테스트는 전용 스터디를 생성하고 종료 시 해당 데이터만 삭제한다.
+
 ### 스터디 통계 API 초안
 
 팀 Endpoint 명세가 확정되면 요청 쿼리와 응답 필드를 확정안에 맞춘다.
