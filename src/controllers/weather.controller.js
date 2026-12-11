@@ -1,3 +1,4 @@
+import BadRequestException from '../exceptions/BadRequestException.js';
 import { getWeather } from '../services/weather.service.js';
 
 // GET /weather?lat=37.56&lon=126.97
@@ -10,7 +11,7 @@ export async function getWeatherInfo(req, res) {
     const latNum = Number(lat);
     const lonNum = Number(lon);
     if (lat === '' || lon === '' || !Number.isFinite(latNum) || !Number.isFinite(lonNum)) {
-      throw Object.assign(new Error('위도(lat)와 경도(lon)는 숫자로 함께 보내야 합니다.'), { status: 400 });
+      throw new BadRequestException('위도(lat)와 경도(lon)는 숫자로 함께 보내야 합니다.');
     }
     coords = { lat: latNum, lon: lonNum };
   }
