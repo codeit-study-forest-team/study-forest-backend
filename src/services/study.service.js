@@ -1,5 +1,6 @@
 import HttpException from '../exceptions/HttpException.js';
 import { prisma } from '../utils/prisma.js';
+import { addDays, toKstDate } from '../utils/kstDate.js';
 
 // Study 서비스 : 비즈니스 로직 + Prisma 호출 (req, res는 모른다)
 
@@ -65,6 +66,60 @@ const getStudies = async ({ offset, limit, sort, keyword }) => {
 };
 
 export { getStudies };
+
+export async function getStudy(studyId) {
+  const id = Number(studyId)
+  if (!/^[1-9]\d*$/.test(String(studyId)) || id > 2147483647) {
+    fail(400, '유효한 스터디 번호가 아닙니다.')
+  }
+
+  const today = toKstDate()
+  const firstDay = addDays(today, -6)
+  const weekDates = Array.from({ length: 7 }, (_, index) => addDays(firstDay, index))
+  const study = await prisma.study.findUnique({
+    where: { id },
+    select: {
+      ...publicFields,
+      // 상세 페이지는 새로 추가된 이모지도 바로 보여줘야 하므로 상위 3개 제한을 적용하지 않는다.
+      emojis: {
+        select: { emoji: true, count: true },
+        orderBy: [{ count: 'desc' }, { emoji: 'asc' }],
+      },
+      habits: {
+        // 최근 7일 중 하루라도 활성화되어 있던 습관을 포함한다.
+        where: {
+          activeFrom: { lte: today },
+          OR: [{ inactiveFrom: null }, { inactiveFrom: { gt: firstDay } }],
+        },
+        select: {
+          id: true,
+          name: true,
+          activeFrom: true,
+          inactiveFrom: true,
+          checks: {
+            where: { checkedOn: { gte: firstDay, lte: today } },
+            select: { checkedOn: true },
+          },
+        },
+        orderBy: { id: 'asc' },
+      },
+    },
+  })
+  if (!study) fail(404, '스터디를 찾을 수 없습니다.')
+
+  const habits = study.habits.map(({ checks, activeFrom, inactiveFrom, ...habit }) => {
+    const checkedDates = new Set(checks.map(({ checkedOn }) => checkedOn.toISOString().slice(0, 10)))
+    return {
+      ...habit,
+      days: weekDates.map((date) => {
+        if (date < activeFrom || (inactiveFrom && date >= inactiveFrom)) return null
+        return checkedDates.has(date.toISOString().slice(0, 10))
+      }),
+    }
+  })
+
+  return { ...toResponse(study), today: today.toISOString().slice(0, 10), habits }
+}
 
 import bcrypt from 'bcrypt'
 
