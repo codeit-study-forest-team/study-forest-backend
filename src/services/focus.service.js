@@ -1,3 +1,4 @@
+import NotFoundException from '../exceptions/NotFoundException.js';
 import { prisma } from '../utils/prisma.js';
 import { calcFocusPoints } from '../utils/focusPoints.js';
 
@@ -8,7 +9,7 @@ export async function completeFocus(studyId, plannedSeconds) {
   return prisma.$transaction(async (tx) => {
     const study = await tx.study.findUnique({ where: { id: studyId }, select: { id: true } });
     if (!study) {
-      throw Object.assign(new Error('스터디를 찾을 수 없습니다.'), { status: 404 });
+      throw new NotFoundException('스터디를 찾을 수 없습니다.');
     }
 
     await tx.focusSession.create({ data: { studyId, plannedSeconds, earnedPoints } });
