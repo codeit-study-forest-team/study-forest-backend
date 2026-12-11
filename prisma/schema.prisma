@@ -1,0 +1,79 @@
+// 공부의 숲 DB 스키마 (ERD 확정안, 로그인 없음)
+// - 코드(Prisma Client)는 camelCase, DB 테이블·컬럼은 snake_case (@map / @@map)
+// - 스키마를 고친 뒤: npx prisma migrate dev --name 변경내용
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// 스터디
+model Study {
+  id            Int            @id @default(autoincrement())
+  nickname      String         @db.VarChar(20)
+  name          String         @db.VarChar(30)
+  description   String         @db.VarChar(500)
+  backgroundKey String         @map("background_key") @db.VarChar(20)
+  passwordHash  String         @map("password_hash") @db.VarChar(255)
+  points        Int            @default(0)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  habits        Habit[]
+  emojis        StudyEmoji[]
+  focusSessions FocusSession[]
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)]) // 최신순/오래된순 목록
+  @@index([points(sort: Desc)]) // 포인트순 목록
+  @@map("studies")
+}
+
+/// 습관
+model Habit {
+  id           Int          @id @default(autoincrement())
+  studyId      Int          @map("study_id")
+  name         String       @db.VarChar(30)
+  activeFrom   DateTime     @map("active_from") @db.Date // KST 기준 추가한 날
+  inactiveFrom DateTime?    @map("inactive_from") @db.Date // KST 기준 숨긴 날. null이면 사용 중
+  study        Study        @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  checks       HabitCheck[]
+
+  @@index([studyId])
+  @@map("habits")
+}
+
+/// 습관 체크 기록 (요일은 checked_on 날짜에서 계산)
+model HabitCheck {
+  habitId   Int      @map("habit_id")
+  checkedOn DateTime @map("checked_on") @db.Date // KST 기준 체크한 날
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@id([habitId, checkedOn]) // 같은 날 두 번 체크 불가
+  @@map("habit_checks")
+}
+
+/// 응원 이모지 (이모지 종류별 한 줄, count만 증가)
+model StudyEmoji {
+  studyId Int    @map("study_id")
+  emoji   String @db.VarChar(16)
+  count   Int    @default(0)
+  study   Study  @relation(fields: [studyId], references: [id], onDelete: Cascade)
+
+  @@id([studyId, emoji])
+  @@map("study_emojis")
+}
+
+/// 집중 완료 기록
+model FocusSession {
+  id             Int      @id @default(autoincrement())
+  studyId        Int      @map("study_id")
+  plannedSeconds Int      @map("planned_seconds")
+  earnedPoints   Int      @map("earned_points")
+  completedAt    DateTime @default(now()) @map("completed_at") @db.Timestamptz
+  study          Study    @relation(fields: [studyId], references: [id], onDelete: Cascade)
+
+  @@index([studyId, completedAt]) // 통계 기간 조회
+  @@map("focus_sessions")
+}
