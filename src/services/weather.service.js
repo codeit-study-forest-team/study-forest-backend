@@ -1,3 +1,4 @@
+import HttpException from '../exceptions/HttpException.js';
 import { CITIES, DEFAULT_LOCATION, KOREA_BOUNDS, RECOMMENDATIONS } from '../constants/weather.js';
 import { latLonToGrid } from '../utils/kmaGrid.js';
 import { buildSummary, decideCondition, feelsLike, hourLabel } from '../utils/weatherCondition.js';
@@ -16,8 +17,10 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 // 격자(nx,ny)별 응답 캐시. 같은 동네 요청이 몰려도 기상청은 10분에 한 번만 부른다 (일일 호출 한도 보호)
 const cache = new Map();
 
+// errorHandler는 HttpException만 상태 코드를 그대로 내보낸다 (일반 Error는 500)
+const ERROR_NAMES = { 500: 'Internal Server Error', 502: 'Bad Gateway' };
 function weatherError(status, message) {
-  return Object.assign(new Error(message), { status });
+  return new HttpException({ status, name: ERROR_NAMES[status], message });
 }
 
 // Date → KST 기준 날짜·시각 조각
@@ -211,7 +214,7 @@ export async function getWeather(coords, now = new Date()) {
     const weather = await entry.promise;
     return { location: location.name, ...weather };
   } catch (err) {
-    if (err.status) throw err;
+    if (err instanceof HttpException) throw err;
     console.error(err);
     throw weatherError(502, '날씨 정보를 불러오지 못했습니다.');
   }
