@@ -1,4 +1,6 @@
 import BadRequestException from '../exceptions/BadRequestException.js';
+import HttpException from '../exceptions/HttpException.js';
+import { verifyStudyPassword } from '../services/study.service.js';
 import { getStudyStats } from '../services/stats.service.js';
 import { toKstDate } from '../utils/kstDate.js';
 
@@ -27,5 +29,17 @@ export async function readStudyStats(req, res) {
     }
   }
 
-  res.json(await getStudyStats(Number(rawId), selectedDate, today));
+  res.set('Cache-Control', 'private, no-store');
+  const encoded = req.get('x-study-password');
+  if (!encoded) {
+    throw new HttpException({ status: 401, name: 'Unauthorized', message: '스터디 비밀번호가 필요합니다.' });
+  }
+  let password;
+  try {
+    password = decodeURIComponent(encoded);
+  } catch {
+    throw new BadRequestException('비밀번호 인코딩이 잘못되었습니다.');
+  }
+  const studyId = await verifyStudyPassword(rawId, { password });
+  res.json(await getStudyStats(studyId, selectedDate, today));
 }
