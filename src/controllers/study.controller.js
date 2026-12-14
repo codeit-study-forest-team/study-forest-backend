@@ -34,6 +34,11 @@ export async function updateStudy(req, res) {
   res.json(await studyService.updateStudy(req.params.id, req.body ?? {}))
 }
 
+export async function deleteStudy(req, res) {
+  await studyService.deleteStudy(req.params.id, req.body ?? {})
+  res.status(204).end()
+}
+
 export async function verifyStudyPassword(req, res) {
   await studyService.verifyStudyPassword(req.params.id, req.body ?? {})
   res.json({ verified: true })
