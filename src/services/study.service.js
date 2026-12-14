@@ -193,3 +193,13 @@ export async function updateStudy(studyId, body) {
     throw error
   }
 }
+
+export async function deleteStudy(studyId, body) {
+  const id = await verifyStudyPassword(studyId, body)
+  try {
+    await prisma.study.delete({ where: { id } })
+  } catch (error) {
+    if (error.code === 'P2025') fail(404, '스터디를 찾을 수 없습니다.')
+    throw error
+  }
+}
