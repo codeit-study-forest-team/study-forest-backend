@@ -27,6 +27,10 @@ model Study {
 
   @@index([createdAt(sort: Desc), id(sort: Desc)]) // 최신순/오래된순 목록
   @@index([points(sort: Desc)]) // 포인트순 목록
+  // 검색(ILIKE '%검색어%')용 trigram 인덱스. pg_trgm 확장은 마이그레이션 SQL에서 만든다
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "studies_name_trgm_idx")
+  @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "studies_description_trgm_idx")
+  @@index([nickname(ops: raw("gin_trgm_ops"))], type: Gin, map: "studies_nickname_trgm_idx")
   @@map("studies")
 }
 
